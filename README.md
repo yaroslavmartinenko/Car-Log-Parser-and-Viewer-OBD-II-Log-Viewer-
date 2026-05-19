@@ -1,77 +1,91 @@
-# ObdOfflineAnalyzer — фінальна збірка
+# Car Log Parser and Viewer — OBD-II Log Viewer
 
-Це **твій же бекап** без жодних змін Claude в VS Code. Усе працює — є робочий візуал з hero, плитками, шкалами, sidebar з кольоровою активною підсвіткою, реальним підключенням ELM327, CSV парсингом, DTC сканером, тестом 0-100, статистикою палива.
+Desktop application for real-time monitoring and offline analysis of OBD-II vehicle data. Built with Qt 6 and C++17.
 
-## Що НЕ робити
+## Features
 
-Не давай цей проєкт Claude в VS Code і не проси його "інтегрувати візуал". Він уже інтегрований. Тут немає що інтегрувати. Якщо щось не подобається — кажи **конкретно** що саме (один екран, один елемент), а не "поверни попередній візуал".
+**Live Dashboard**
+- Circular arc gauges for RPM, Speed, and Coolant Temperature with colour-coded zones and redline
+- Mini metric cards with sparkline history for Throttle, Load, MAF, and more
+- Status strip: MAF, Voltage, Fuel Rate, Fuel Trim, Intake Temperature, Engine Load
 
-## Як збирати
+**Fuel Statistics**
+- Instant: flow rate (L/h), consumption (L/100 km), current speed, boost pressure
+- Trip: total fuel consumed, distance, time, average consumption
+- Lifetime: accumulated totals persisted between sessions
+- Trip reset button; data saved automatically on exit
 
-**Залежності:**
-- Qt 6 (з модулями `Core`, `Gui`, `Widgets`, `Charts`)
+**Acceleration Test (0–100 km/h)**
+- Real-time timer with live speedometer gauge
+- Progress bar with split markers at 60, 100, 160 km/h
+- Run history table
+- CSV-based post-session compute
+
+**Sensor Table**
+- Full table of all received OBD-II PIDs with current values and units
+
+**DTC Diagnostic Codes**
+- Searchable database of OBD-II trouble codes loaded from the bundled CSV
+- DTC timeline — log of codes from imported CSV files with timestamps
+
+**CSV Log Analysis**
+- Import CSV logs recorded by an ELM327 adapter
+- Parse and display sensor history; compute acceleration from log data
+
+## Requirements
+
+- Qt 6 with modules: `Core`, `Gui`, `Widgets`, `Charts`
 - CMake 3.16+
-- C++17 компілятор (MSVC або MinGW на Windows; gcc/clang на Linux)
-- Windows API (`windows.h`) — для serial-підключення до ELM327. На Linux треба переписати `obdconnection.cpp` під `QSerialPort`.
+- C++17 compiler (MSVC or MinGW on Windows; GCC/Clang on Linux)
+- Windows: `windows.h` (used for serial port connection to ELM327)
+- Linux: `obdconnection.cpp` must be rewritten to use `QSerialPort`
 
-**Команди (Windows, PowerShell в корені проєкту):**
+## Build
 
 ```powershell
 mkdir build
 cd build
-cmake .. -G "Ninja"                     # або "Visual Studio 17 2022"
+cmake .. -G "Ninja"
 cmake --build . --config Release
 .\ObdOfflineAnalyzer.exe
 ```
 
-Або просто відкрий `CMakeLists.txt` у Qt Creator → налаштуй комплект з Qt 6 → Build → Run.
+Or open `CMakeLists.txt` in Qt Creator, select a Qt 6 kit, and press Run.
 
-## Структура проєкту
+The compiled binary is copied to `dist/` after each build.
+
+## Project Structure
 
 ```
 ObdOfflineAnalyzer_FINAL/
-├── CMakeLists.txt           ← Qt6, всі джерела підключені
-├── main.cpp                 ← entry point, Fusion-стиль + темна палітра
-├── resources.qrc            ← ресурси (CSV з кодами DTC)
-├── obd-trouble-codes.csv    ← база DTC кодів
-│
-├── obdofflineanalyzer.{h,cpp,ui}    ← головне вікно (sidebar + header + stack)
-│
-├── homescreen.{h,cpp}       ← головна з hero + 6 плитками (TileButton)
-├── dashboardpage.{h,cpp}    ← ArcGauge + MiniCard (живі шкали)
-├── sensorpage.{h,cpp}       ← таблиця всіх PID
-├── fuelstatspage.{h,cpp}    ← StatTile (миттєво / поїздка / за весь час)
-├── dtcdatabase.{h,cpp,ui}   ← довідник DTC кодів
-├── dtctimeline.{h,cpp,ui}   ← журнал DTC з CSV
-│
-├── sidenavitem.h            ← кнопка sidebar з анімованим індикатором
-├── obdconnection.{h,cpp}    ← РЕАЛЬНЕ підключення до ELM327 (Windows API)
-├── obdpids.h                ← список PID-ів (0x0C RPM, 0x0D Speed, ...)
-├── analyzer.{h,cpp}         ← аналіз CSV
-├── csvparser.{h,cpp,ui}     ← парсер CSV логів
+├── CMakeLists.txt
+├── resources.qrc
+├── resources/
+│   └── obd-trouble-codes.csv       OBD-II DTC code database
+└── src/
+    ├── main.cpp                    Entry point (Fusion style + dark palette)
+    ├── mainwindow/
+    │   └── obdofflineanalyzer.*    Main window: sidebar, header, page stack
+    ├── core/
+    │   ├── obdconnection.*         ELM327 serial connection (Windows API)
+    │   └── obdpids.h               OBD-II PID constants
+    ├── pages/
+    │   ├── homescreen.*            Home screen with status tiles
+    │   ├── dashboardpage.*         Arc gauges + mini cards
+    │   ├── sensorpage.*            Full PID table
+    │   ├── fuelstatspage.*         Fuel statistics (instant / trip / lifetime)
+    │   └── accelpage.*             0–100 km/h acceleration test
+    ├── dtc/
+    │   ├── dtcdatabase.*           DTC code database with CSV loader and search
+    │   └── dtctimeline.*           DTC event log from imported CSV
+    ├── analysis/
+    │   ├── csvparser.*             CSV log importer
+    │   └── analyzer.*             Log data analyser
+    └── widgets/
+        ├── barchart.*              Bar chart widget
+        └── sidenavitem.h           Sidebar navigation button with animated indicator
 ```
 
-## Поведінка коли OBD не підключений
+## Behaviour Without OBD Connected
 
-Усі екрани **доступні**. На кожному є невелика плашка `OBD не підключено — підключіться через бічну панель`, і всі числові значення показують `—`. Як тільки натискаєш "Підключити" і ELM327 відповідає — плашка зникає, цифри заповнюються.
-
-Цей бекап вже має правильну поведінку — нема blocking-overlay-я. Якщо Claude в VS Code тобі додавав full-screen "Очікування підключення" — це він зайвого додав, тут такого нема.
-
-## Якщо щось не збирається
-
-Найвірогідніше — у тебе старі обʼєктні файли. Видали `build/`:
-
-```powershell
-Remove-Item -Recurse -Force build
-```
-
-І збирай заново.
-
-## Що далі
-
-Цей проєкт уже дипломно готовий. Хочеш — захищай його як є. Якщо потрібні дрібні зміни — кажи мені конкретно:
-- "хочу інший колір кнопки підключення"
-- "на FuelStatsPage хочу графік історії розходу за останні 7 днів"
-- "на Dashboard додай ще одну шкалу — Voltage"
-
-Я зроблю патч одним файлом, ти просто заміниш.
+All screens are accessible at all times. A small banner reads *"OBD not connected — connect via the sidebar"* and all numeric values show `—`. Once an ELM327 adapter responds on the selected port the banner disappears and values populate in real time.
