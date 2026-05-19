@@ -1,0 +1,5 @@
+<RCC>
+    <qresource prefix="/dtc">
+        <file alias="obd-trouble-codes.csv">resources/obd-trouble-codes.csv</file>
+    </qresource>
+</RCC>
